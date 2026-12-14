@@ -12,6 +12,8 @@ export interface Incident {
   title: string
   risk: CollisionRisk
   openedAt: number
+  /** 進入目前狀態的時間，例如真正闖入的那一刻；openedAt 則從「即將」就開始 */
+  stateAt: number
   seenAt: number
   closedAt: number | null
   notifiedAt: number | null
@@ -51,13 +53,16 @@ export class IncidentBook {
       if (!it) {
         const nth = this.closed.filter((i) => i.key === risk.id).length + 1
         it = {
-          id: this.nextId++, key: risk.id, phase, title, risk, openedAt: now, seenAt: now,
+          id: this.nextId++, key: risk.id, phase, title, risk, openedAt: now, stateAt: now, seenAt: now,
           closedAt: null, notifiedAt: null, drill, nth, log: [{ at: now, text: title }],
         }
         this.open.push(it)
         if (phase === 'now') escalated.push(it)
       } else {
-        if (title !== it.title) it.log.push({ at: now, text: title })
+        if (title !== it.title) {
+          it.log.push({ at: now, text: title })
+          it.stateAt = now
+        }
         if (phase === 'now' && it.phase !== 'now') escalated.push(it)
         Object.assign(it, { phase, title, risk, seenAt: now })
       }

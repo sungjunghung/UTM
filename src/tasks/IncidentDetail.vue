@@ -23,7 +23,7 @@ const hero = computed(() => {
     const diff = (x.currentAltitudeMeters ?? 0) - (x.maxLegalAltitudeMeters ?? 0)
     return { value: `${Math.abs(Math.round(diff))}`, unit: '公尺', note: diff > 0 ? '超過核准高度' : '距離核准高度' }
   }
-  if (x.stage === 'breached') return { value: duration(Date.now() - it.value.openedAt), unit: '', note: '已在禁航區內' }
+  if (x.stage === 'breached') return { value: duration(Math.max(0, Date.now() - it.value.stateAt)), unit: '', note: '已在禁航區內' }
   return { value: `${Math.ceil(x.timeToCpaSeconds ?? 0)}`, unit: '秒後', note: x.type === 'collision' ? `最近距離 ${Math.round(x.cpaDistanceMeters ?? 0)} 公尺` : '進入禁航區' }
 })
 

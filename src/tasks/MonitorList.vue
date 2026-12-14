@@ -63,7 +63,7 @@ const target = (i: Incident) => (i.risk.type === 'collision' ? i.risk.droneBCall
           <span class="big shrink-0 text-right text-[30px]" :class="TONE[i.phase]">
             <template v-if="i.risk.timeToCpaSeconds !== undefined && i.phase !== 'now'">{{ Math.ceil(i.risk.timeToCpaSeconds) }}<small class="ml-0.5 text-[13px] font-normal">秒</small></template>
             <template v-else-if="i.risk.type === 'altitude-violation'">{{ Math.round(i.risk.currentAltitudeMeters ?? 0) }}<small class="ml-0.5 text-[13px] font-normal">公尺</small></template>
-            <template v-else>{{ Math.round((Date.now() - i.openedAt) / 1000) }}<small class="ml-0.5 text-[13px] font-normal">秒</small></template>
+            <template v-else>{{ Math.max(0, Math.round((Date.now() - i.stateAt) / 1000)) }}<small class="ml-0.5 text-[13px] font-normal">秒</small></template>
           </span>
         </button>
       </div>
