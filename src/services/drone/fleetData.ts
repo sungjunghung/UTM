@@ -355,7 +355,7 @@ export const createFleet = (): DroneInfo[] => [
     callsign: '竹科物流12號',
     remoteId: 'CAA-TW-902341',
     model: 'Flyby VTOL Express',
-    operator: '聯發科技物流隊',
+    operator: '園區物流隊',
     missionType: '竹科半導體晶圓快速接駁走廊',
     status: '巡航中',
     latitude: 24.765,
