@@ -79,18 +79,18 @@ export function calculateCpaRisk(
   if (!verticalSafe) {
     if (dcpa < 25 && tcpa < 8) {
       severity = 'critical'
-      advisoryText = `🔴 緊急碰撞危險！預估 ${Math.round(tcpa)} 秒內最近距離 ${Math.round(dcpa)}m！建議 ${a.callsign} 爬升避讓，${b.callsign} 減速懸停！`
+      advisoryText = `請 ${a.callsign} 爬升、${b.callsign} 減速懸停，立即拉開距離`
     } else if (dcpa < 50 && tcpa < 16) {
       severity = 'warning'
-      advisoryText = `🟠 碰撞警戒！預計 ${Math.round(tcpa)} 秒後交叉接近（距離 ${Math.round(dcpa)}m），請飛手注意避讓`
+      advisoryText = `請兩架操作人互相確認並錯開高度`
     } else if (dcpa < 90 && tcpa < 30) {
       severity = 'advisory'
-      advisoryText = `🟡 空域注意：預估 ${Math.round(tcpa)} 秒後航跡接近（預估間隔 ${Math.round(dcpa)}m）`
+      advisoryText = `持續觀察，兩架航跡即將接近`
     }
   } else if (dcpa < 30 && tcpa < 15) {
     // Horizontal conflict, but with vertical clearance
     severity = 'advisory'
-    advisoryText = `ℹ️ 立體交會：預估 ${Math.round(tcpa)} 秒後水平交會，高度差 ${Math.round(altitudeDiff)}m（安全立體分離）`
+    advisoryText = `兩架高度差 ${Math.round(altitudeDiff)} 公尺，持續觀察即可`
   }
 
   if (severity === 'clear') return null

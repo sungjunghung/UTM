@@ -27,3 +27,6 @@ dist-ssr
 .playwright-mcp
 worker/.wrangler
 proxy-vercel/.vercel
+
+# 原始地形與地圖圖資（約 1.8 GB，不進版控；圖磚由 scripts/ 的程式產生）
+raw

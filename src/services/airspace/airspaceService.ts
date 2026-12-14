@@ -1,62 +1,67 @@
-import type { AirspaceGeoJsonCollection } from './types'
+import type { ZoneFeature } from './types'
 import { apiUrl } from '../apiBase'
 
-/**
- * Spatial query to Civil Aeronautics Administration (CAA) Drone GIS FeatureServer
- * Retrieves Red (No-Fly) and Yellow (Restricted) airspace zones for a given bounding box.
- */
-export async function queryCaaAirspaceGeoJson(
-  bbox: [number, number, number, number] // [minLon, minLat, maxLon, maxLat]
-): Promise<AirspaceGeoJsonCollection | null> {
-  const [minLon, minLat, maxLon, maxLat] = bbox
+const DIRECT = 'https://dronegis.caa.gov.tw/server/rest/services/Hosted/UAV_fs_ryg/FeatureServer/0'
+const PAGE = 2000 // 官方單次查詢上限
+const DETAIL_FIELDS =
+  'objectid,限制區,空域名稱,空域類別名稱,空域說明,主管機關名稱,會商機關名稱,聯絡方式,罰則,有效日期起,有效日期迄'
 
-  // Buffer slightly (approx 0.04 degrees ~ 4.5 km) to preload perimeter zones
-  const buffer = 0.04
-  const bXmin = (minLon - buffer).toFixed(5)
-  const bYmin = (minLat - buffer).toFixed(5)
-  const bXmax = (maxLon + buffer).toFixed(5)
-  const bYmax = (maxLat + buffer).toFixed(5)
+async function fetchPage(params: URLSearchParams): Promise<any> {
+  for (const base of [apiUrl('/api/caa'), DIRECT]) {
+    try {
+      const res = await fetch(`${base}/query?${params}`, { headers: { Accept: 'application/json' } })
+      if (!res.ok) continue
+      const data = await res.json()
+      if (data?.type === 'FeatureCollection') return data
+    } catch {
+      // 換下一個來源
+    }
+  }
+  throw new Error('無法取得民航局空域資料')
+}
 
-  const params = new URLSearchParams({
-    where: "限制區 IN ('紅區','黃區')",
-    geometry: `${bXmin},${bYmin},${bXmax},${bYmax}`,
+/** 取完所有分頁。任何一頁失敗就整體失敗，避免把不完整的資料當成「沒有限制」。 */
+async function fetchAll(extra: Record<string, string>): Promise<ZoneFeature[]> {
+  const out: ZoneFeature[] = []
+  for (let offset = 0; ; offset += PAGE) {
+    const data = await fetchPage(
+      new URLSearchParams({
+        where: "限制區 IN ('紅區','黃區')",
+        f: 'geojson',
+        returnGeometry: 'true',
+        orderByFields: 'objectid',
+        resultOffset: String(offset),
+        resultRecordCount: String(PAGE),
+        ...extra,
+      }),
+    )
+    out.push(...data.features)
+    if (!(data.properties?.exceededTransferLimit || data.exceededTransferLimit)) return out
+  }
+}
+
+/** 全台概覽：簡化邊界，只供遠距檢視，不作為判斷依據 */
+export function fetchOverviewZones(): Promise<ZoneFeature[]> {
+  return fetchAll({
+    outFields: 'objectid,限制區,空域名稱,空域類別名稱',
+    maxAllowableOffset: '0.0006',
+    geometryPrecision: '5',
+  })
+}
+
+/** 指定範圍：完整邊界與說明 */
+export function fetchZonesInBox(box: [number, number, number, number]): Promise<ZoneFeature[]> {
+  return fetchAll({
+    geometry: box.map((n) => n.toFixed(5)).join(','),
     geometryType: 'esriGeometryEnvelope',
     inSR: '4326',
     spatialRel: 'esriSpatialRelIntersects',
-    outFields: 'objectid,限制區,空域名稱,空域說明,主管機關,主管機關名稱,有效日期起,有效日期迄,罰則',
-    f: 'geojson',
-    returnGeometry: 'true',
+    outFields: DETAIL_FIELDS,
+    geometryPrecision: '6',
   })
+}
 
-  // 1. Try local proxy endpoint first (avoids CORS and adds server caching)
-  try {
-    const res = await fetch(apiUrl(`/api/caa/query?${params.toString()}`), {
-      headers: { Accept: 'application/json' },
-    })
-    if (res.ok) {
-      const data = await res.json()
-      if (data && data.type === 'FeatureCollection') {
-        return data as AirspaceGeoJsonCollection
-      }
-    }
-  } catch (err) {
-    console.warn('[AirspaceService] Local proxy failed, trying direct CAA upstream...', err)
-  }
-
-  // 2. Direct upstream fallback
-  try {
-    const directUrl = `https://dronegis.caa.gov.tw/server/rest/services/Hosted/UAV_fs_ryg/FeatureServer/0/query?${params.toString()}`
-    const res = await fetch(directUrl, {
-      headers: {
-        Accept: 'application/json',
-      },
-    })
-    if (res.ok) {
-      return (await res.json()) as AirspaceGeoJsonCollection
-    }
-  } catch (directErr) {
-    console.error('[AirspaceService] Both proxy and direct CAA queries failed:', directErr)
-  }
-
-  return null
+export async function fetchZoneById(id: string): Promise<ZoneFeature | null> {
+  const list = await fetchAll({ where: `objectid=${Number(id)}`, outFields: DETAIL_FIELDS, geometryPrecision: '6' })
+  return list[0] ?? null
 }

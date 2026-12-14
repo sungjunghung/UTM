@@ -1,11 +1,3 @@
-import Feature from 'ol/Feature'
-import Point from 'ol/geom/Point'
-import LineString from 'ol/geom/LineString'
-import MultiLineString from 'ol/geom/MultiLineString'
-import { fromLonLat } from 'ol/proj'
-import type { Coordinate } from 'ol/coordinate'
-import { Stroke, Style } from 'ol/style'
-import { createAircraftStyle, getAltitudeColor } from './aircraftIcons'
 import type { AircraftInfo, RawAircraftData } from './types'
 
 /**
@@ -41,18 +33,9 @@ export class AircraftEntity {
   // Animated heading & rotation
   private currentHeading: number
   private targetHeading: number
-  private lastRenderedHeading: number
 
   // Verified GPS/radar flight trail [lon, lat][]
   public trail: [number, number][] = []
-
-  // OpenLayers Features
-  private planeFeature: Feature<Point>
-  private trailFeature: Feature<LineString>
-  private projectionFeature: Feature<MultiLineString>
-
-  private isSelected: boolean = false
-  private isHovered: boolean = false
 
   constructor(data: RawAircraftData) {
     this.hex = data.hex
@@ -76,44 +59,13 @@ export class AircraftEntity {
     this.crossTrackOffsetMeters = 0
     this.currentHeading = this.heading
     this.targetHeading = this.heading
-    this.lastRenderedHeading = this.heading
 
     // Add initial verified point to trail
     this.trail.push([lon, lat])
-
-    // Initialize OpenLayers Features
-    const projCoord = fromLonLat([lon, lat])
-    this.planeFeature = new Feature({
-      geometry: new Point(projCoord),
-      hex: this.hex,
-      entity: this,
-    })
-
-    this.trailFeature = new Feature({
-      geometry: new LineString([projCoord]),
-      hex: this.hex,
-    })
-
-    this.projectionFeature = new Feature({
-      geometry: new MultiLineString([]),
-      hex: this.hex,
-    })
-
-    this.updateStyle()
-    this.updateTrailStyle()
-    this.updateProjectionVector()
   }
 
-  public getPlaneFeature(): Feature<Point> {
-    return this.planeFeature
-  }
-
-  public getTrailFeature(): Feature<LineString> {
-    return this.trailFeature
-  }
-
-  public getProjectionFeature(): Feature<MultiLineString> {
-    return this.projectionFeature
+  public get liveHeading(): number {
+    return this.currentHeading
   }
 
   /**
@@ -208,8 +160,6 @@ export class AircraftEntity {
       }
     }
 
-    this.updateStyle()
-    this.updateProjectionVector()
   }
 
   /**
@@ -252,26 +202,6 @@ export class AircraftEntity {
 
     // 2. Smooth Heading Rotation
     this.currentHeading = lerpAngle(this.currentHeading, this.targetHeading, Math.min(dt * 4, 0.2))
-
-    // 3. Update OpenLayers plane marker position
-    const geom = this.planeFeature.getGeometry()
-    if (geom) {
-      geom.setCoordinates(fromLonLat(this.currentLonLat))
-    }
-
-    // 4. Update visual style if heading rotated by > 1.2 degrees
-    if (Math.abs(this.currentHeading - this.lastRenderedHeading) > 1.2) {
-      this.lastRenderedHeading = this.currentHeading
-      this.updateStyle()
-    }
-
-    // 5. Update real-time flight trail geometry (verified history + current live position)
-    this.updateTrailGeometry()
-
-    // 6. Update forward heading projection line
-    if (this.isSelected) {
-      this.updateProjectionVector()
-    }
   }
 
   private appendTrailPoint(pt: [number, number]): void {
@@ -288,23 +218,6 @@ export class AircraftEntity {
     if (this.trail.length > 100) {
       this.trail.shift()
     }
-  }
-
-  public setSelected(selected: boolean): void {
-    this.isSelected = selected
-    this.updateStyle()
-    this.updateTrailStyle()
-    this.updateProjectionVector()
-  }
-
-  public setHovered(hovered: boolean): void {
-    if (this.isHovered === hovered) return
-    this.isHovered = hovered
-    this.updateStyle()
-  }
-
-  public getIsHovered(): boolean {
-    return this.isHovered
   }
 
   public getInfo(): AircraftInfo {
@@ -324,116 +237,5 @@ export class AircraftEntity {
       trail: this.trail,
       lastSeen: this.lastSeen,
     }
-  }
-
-  private updateStyle(): void {
-    const label = `${this.flight}\n${this.isGround ? 'GND' : `${Math.round(this.altitude / 100)}FL`}`
-    this.planeFeature.setStyle(
-      createAircraftStyle(this.currentHeading, this.altitude, this.isGround, label, this.isSelected, this.isHovered)
-    )
-  }
-
-  private updateTrailGeometry(): void {
-    const geom = this.trailFeature.getGeometry()
-    if (!geom) return
-    if (this.trail.length > 0) {
-      // Connect verified historical points + current real-time plane position
-      const points = [...this.trail, this.currentLonLat]
-      geom.setCoordinates(points.map((pt) => fromLonLat(pt)))
-    } else {
-      geom.setCoordinates([])
-    }
-  }
-
-  private updateTrailStyle(): void {
-    const color = this.isSelected ? '#f43f5e' : getAltitudeColor(this.altitude, this.isGround)
-    this.trailFeature.setStyle(
-      new Style({
-        stroke: new Stroke({
-          color: this.isSelected ? '#f43f5e' : `${color}cc`,
-          width: this.isSelected ? 3.5 : 2.5,
-          lineDash: this.isSelected ? undefined : [6, 4],
-        }),
-      })
-    )
-  }
-
-  /**
-   * Compute tactical forward velocity vector (60 seconds short-term trend)
-   * Divided into 12 sub-segments with smoothly decaying opacity (True Gradient Fade-Out)
-   */
-  private updateProjectionVector(): void {
-    const geom = this.projectionFeature.getGeometry()
-    if (!geom) return
-
-    if (!this.isSelected || this.isGround || this.speed < 20) {
-      geom.setCoordinates([])
-      return
-    }
-
-    // 60-second forward projection distance based on actual airspeed (meters)
-    // Cruise: ~7-8km; Approach: ~4-5km
-    const forwardMps = this.speed * 0.514444
-    const totalDistMeters = Math.max(2500, forwardMps * 60)
-
-    const rad = (this.currentHeading * Math.PI) / 180
-    const sinH = Math.sin(rad)
-    const cosH = Math.cos(rad)
-
-    const NUM_SEGMENTS = 12
-    const multiLineCoords: Coordinate[][] = []
-    const styles: Style[] = []
-
-    const startLon = this.currentLonLat[0]
-    const startLat = this.currentLonLat[1]
-    const latRad = (startLat * Math.PI) / 180
-    const mPerDegLat = 111320
-    const mPerDegLon = 111320 * Math.max(Math.cos(latRad), 0.1)
-
-    for (let i = 0; i < NUM_SEGMENTS; i++) {
-      const fracStart = i / NUM_SEGMENTS
-      const fracEnd = (i + 1) / NUM_SEGMENTS
-
-      const d1 = totalDistMeters * fracStart
-      const d2 = totalDistMeters * fracEnd
-
-      const lon1 = startLon + (d1 * sinH) / mPerDegLon
-      const lat1 = startLat + (d1 * cosH) / mPerDegLat
-      const lon2 = startLon + (d2 * sinH) / mPerDegLon
-      const lat2 = startLat + (d2 * cosH) / mPerDegLat
-
-      const p1 = fromLonLat([lon1, lat1])
-      const p2 = fromLonLat([lon2, lat2])
-
-      multiLineCoords.push([p1, p2])
-
-      // Opacity decays smoothly along progress: 0.95 -> 0.05
-      const progress = (i + 0.5) / NUM_SEGMENTS
-      const alpha = Math.max(0.03, Math.pow(1 - progress, 1.4) * 0.95)
-      const glowAlpha = alpha * 0.35
-
-      // Sub-segment line style
-      styles.push(
-        new Style({
-          geometry: new LineString([p1, p2]),
-          stroke: new Stroke({
-            color: `rgba(56, 189, 248, ${alpha.toFixed(3)})`,
-            width: Math.max(1.5, 3.2 - progress * 1.5),
-          }),
-          zIndex: 25,
-        }),
-        new Style({
-          geometry: new LineString([p1, p2]),
-          stroke: new Stroke({
-            color: `rgba(56, 189, 248, ${glowAlpha.toFixed(3)})`,
-            width: Math.max(3, 7 - progress * 4),
-          }),
-          zIndex: 24,
-        })
-      )
-    }
-
-    geom.setCoordinates(multiLineCoords)
-    this.projectionFeature.setStyle(styles)
   }
 }

@@ -1,10 +1,4 @@
-import Feature from 'ol/Feature'
-import Point from 'ol/geom/Point'
-import LineString from 'ol/geom/LineString'
-import { fromLonLat } from 'ol/proj'
-import { Style, Stroke } from 'ol/style'
 import type { DroneInfo, DroneFlightStatus } from './types'
-import { createDroneStyle } from './droneIcons'
 
 function lerpAngle(fromDeg: number, toDeg: number, t: number): number {
   const diff = ((toDeg - fromDeg + 540) % 360) - 180
@@ -24,6 +18,8 @@ export class DroneEntity {
   public maxLegalAltitudeMeters?: number
   public zoneName?: string
   public speedKmh: number
+  /** 這趟任務的巡航速度 */
+  public cruiseKmh: number
   public heading: number
   public verticalRateMps: number
   public batteryPercent: number
@@ -32,7 +28,7 @@ export class DroneEntity {
   public homeCoordinate: [number, number]
   public currentLonLat: [number, number]
   public waypoints: ([number, number] | [number, number, number])[]
-  public trail: [number, number][] = []
+  public trail: [number, number, number][] = []
   public lastSeen: number
 
   public pitchDeg: number = 0 // degrees (-90 to +90, nose down/up)
@@ -43,14 +39,7 @@ export class DroneEntity {
   private targetHeading: number
   private currentWaypointIndex: number = 0
   private hoverTimer: number = 0
-  private isSelected: boolean = false
-  private isHovered: boolean = false
   public alertSeverity: 'clear' | 'advisory' | 'warning' | 'critical' = 'clear'
-
-  // OpenLayers Features
-  private droneFeature: Feature<Point>
-  private trailFeature: Feature<LineString>
-  private missionFeature: Feature<LineString>
 
   constructor(initialData: DroneInfo) {
     this.id = initialData.id
@@ -65,6 +54,7 @@ export class DroneEntity {
     this.maxLegalAltitudeMeters = initialData.maxLegalAltitudeMeters || (this.airspaceZone === 'yellow' ? 60 : 120)
     this.zoneName = initialData.zoneName
     this.speedKmh = initialData.speedKmh
+    this.cruiseKmh = initialData.speedKmh
     this.heading = initialData.heading
     this.verticalRateMps = initialData.verticalRateMps
     this.batteryPercent = initialData.batteryPercent
@@ -77,62 +67,24 @@ export class DroneEntity {
     this.targetHeading = this.heading
     this.lastSeen = Date.now()
 
-    this.trail.push([this.currentLonLat[0], this.currentLonLat[1]])
-
-    // Initialize OpenLayers Features
-    const projCoord = fromLonLat(this.currentLonLat)
-    this.droneFeature = new Feature({
-      geometry: new Point(projCoord),
-      id: this.id,
-      entity: this,
-    })
-
-    this.trailFeature = new Feature({
-      geometry: new LineString([projCoord]),
-      id: this.id,
-    })
-
-    // Mission planned corridor
-    const missionCoords = this.waypoints.map((pt) => fromLonLat([pt[0], pt[1]]))
-    this.missionFeature = new Feature({
-      geometry: new LineString(missionCoords),
-      id: this.id,
-    })
-
-    this.updateStyle()
-    this.updateTrailStyle()
-    this.updateMissionStyle()
+    this.trail.push([this.currentLonLat[0], this.currentLonLat[1], this.altitudeAglMeters])
   }
 
-  public getDroneFeature(): Feature<Point> {
-    return this.droneFeature
+  /** 目前飛往第幾個航點 */
+  public get waypointIndex(): number {
+    return this.currentWaypointIndex
   }
 
-  public getTrailFeature(): Feature<LineString> {
-    return this.trailFeature
+  /** 換航線時從第一個航點重新開始 */
+  public restartRoute(heading: number): void {
+    this.currentWaypointIndex = 0
+    this.hoverTimer = 0
+    this.currentHeading = heading
+    this.targetHeading = heading
   }
 
-  public getMissionFeature(): Feature<LineString> {
-    return this.missionFeature
-  }
-
-  public setSelected(selected: boolean): void {
-    this.isSelected = selected
-    this.updateStyle()
-    this.updateTrailStyle()
-    this.updateMissionStyle()
-  }
-
-  public setHovered(hovered: boolean): void {
-    if (this.isHovered === hovered) return
-    this.isHovered = hovered
-    this.updateStyle()
-  }
-
-  public setAlertSeverity(severity: 'clear' | 'advisory' | 'warning' | 'critical'): void {
-    if (this.alertSeverity === severity) return
-    this.alertSeverity = severity
-    this.updateStyle()
+  public get liveHeading(): number {
+    return this.currentHeading
   }
 
   public getInfo(): DroneInfo {
@@ -163,6 +115,7 @@ export class DroneEntity {
       homeCoordinate: this.homeCoordinate,
       waypoints: this.waypoints,
       trail: this.trail,
+      waypointIndex: this.currentWaypointIndex,
       lastSeen: this.lastSeen,
     }
   }
@@ -209,9 +162,7 @@ export class DroneEntity {
             this.verticalRateMps = 0
           }
 
-          // Accelerate to nominal inspection speed (~32 - 45 km/h)
-          const cruiseSpeed = 38
-          this.speedKmh += (cruiseSpeed - this.speedKmh) * Math.min(dt * 2, 0.2)
+          this.speedKmh += (this.cruiseKmh - this.speedKmh) * Math.min(dt * 2, 0.2)
 
           // Advance forward along heading
           const speedMps = (this.speedKmh * 1000) / 3600
@@ -251,21 +202,11 @@ export class DroneEntity {
     // Battery slow realistic discharge
     this.batteryPercent = Math.max(5, this.batteryPercent - (dt * 0.003))
 
-    // Update OpenLayers Feature position
-    const geom = this.droneFeature.getGeometry()
-    if (geom) {
-      geom.setCoordinates(fromLonLat(this.currentLonLat))
-    }
-
-    // Continuously update icon rotation (機頭動態轉向)
-    this.updateStyle()
-
     // Append to trail
-    this.appendTrailPoint([this.currentLonLat[0], this.currentLonLat[1]])
-    this.updateTrailGeometry()
+    this.appendTrailPoint([this.currentLonLat[0], this.currentLonLat[1], this.altitudeAglMeters])
   }
 
-  private appendTrailPoint(pt: [number, number]): void {
+  private appendTrailPoint(pt: [number, number, number]): void {
     if (this.trail.length > 0) {
       const last = this.trail[this.trail.length - 1]
       const dLon = pt[0] - last[0]
@@ -274,44 +215,5 @@ export class DroneEntity {
     }
     this.trail.push(pt)
     if (this.trail.length > 80) this.trail.shift()
-  }
-
-  private updateTrailGeometry(): void {
-    const geom = this.trailFeature.getGeometry()
-    if (!geom) return
-    if (this.trail.length > 0) {
-      geom.setCoordinates(this.trail.map((p) => fromLonLat(p)))
-    }
-  }
-
-  private updateStyle(): void {
-    const label = `${this.callsign}\n${Math.round(this.altitudeAglMeters)}m AGL`
-    this.droneFeature.setStyle(
-      createDroneStyle(this.currentHeading, this.altitudeAglMeters, label, this.isSelected, this.isHovered, this.alertSeverity)
-    )
-  }
-
-  private updateTrailStyle(): void {
-    this.trailFeature.setStyle(
-      new Style({
-        stroke: new Stroke({
-          color: this.isSelected ? '#06b6d4' : 'rgba(6, 182, 212, 0.55)',
-          width: this.isSelected ? 2.5 : 1.8,
-          lineDash: [4, 4],
-        }),
-      })
-    )
-  }
-
-  private updateMissionStyle(): void {
-    this.missionFeature.setStyle(
-      new Style({
-        stroke: new Stroke({
-          color: this.isSelected ? 'rgba(56, 189, 248, 0.9)' : 'rgba(56, 189, 248, 0.35)',
-          width: this.isSelected ? 2 : 1.2,
-          lineDash: [6, 4],
-        }),
-      })
-    )
   }
 }

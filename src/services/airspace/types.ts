@@ -1,51 +1,33 @@
-export type AirspaceZoneType = '紅區' | '黃區' | '綠區'
+import type { Feature, MultiPolygon, Polygon } from 'geojson'
 
-export interface AirspaceProperties {
-  objectid: number
-  空域名稱?: string
-  限制區?: AirspaceZoneType | string
-  空域說明?: string
-  主管機關?: string
-  主管機關名稱?: string
-  有效日期起?: string | null
-  有效日期迄?: string | null
-  罰則?: string | null
-}
+/** 民航局遙控無人機空域圖資 (UAV_fs_ryg) */
+export type ZoneLevel = 'red' | 'yellow'
+export type ZoneCategory = 'airport' | 'county' | 'fir'
 
-export interface AirspaceZoneInfo {
+export interface Zone {
   id: string
   name: string
-  zoneType: 'red' | 'yellow'
-  zoneLabel: string
-  description: string
-  authority: string
-  validFrom?: string
-  validTo?: string
-  penalty?: string
-  coordinate?: [number, number]
+  level: ZoneLevel
+  category: ZoneCategory
+  /** 機場周邊黃區：200 呎 (60 公尺) 以上禁止 */
+  capped60: boolean
+  /** 官方說明標註「有條件開放」 */
+  conditional: boolean
+  description: string | null
+  authority: string | null
+  consult: string | null
+  contact: string | null
+  penalty: string | null
+  validFrom: string | null
+  validTo: string | null
 }
 
-export interface AirspaceGeoJsonFeature {
-  type: string
-  id?: number | string
-  geometry: any
-  properties: AirspaceProperties
-}
+export type ZoneFeature = Feature<Polygon | MultiPolygon, Record<string, any>>
 
-export interface AirspaceGeoJsonCollection {
-  type: string
-  features: AirspaceGeoJsonFeature[]
-}
-
-export interface AirspaceCategoryFilters {
-  airport: boolean // 機場四周禁/限航
-  government: boolean // 縣市機關與關鍵基礎設施
-  fir: boolean // 飛航情報限航區
-}
-
-export interface AirspaceFilterOptions {
-  showRedZones: boolean // 🔴 紅區 (禁航區)
-  showYellowZones: boolean // 🟠 黃區 (限航區)
-  showLabels: boolean // 空域名稱文字標籤
-  categories: AirspaceCategoryFilters
+export interface ZoneFilter {
+  red: boolean
+  yellow: boolean
+  airport: boolean
+  county: boolean
+  fir: boolean
 }

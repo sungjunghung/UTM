@@ -23,7 +23,7 @@ export interface DroneInfo {
   altitudeAglMeters: number // Height Above Ground Level in meters
   altitudeAglFeet: number
   airspaceZone?: 'yellow' | 'green' // current airspace: yellow (限高60m/200ft) or green (非管制限高120m/400ft)
-  maxLegalAltitudeMeters?: number // 60 for yellow zone, 120 for green zone
+  maxLegalAltitudeMeters?: number // 任務核准高度（模擬）
   zoneName?: string // e.g. 寶山水庫限航區, 香山海岸限航區, 寶山綠區
   speedKmh: number
   heading: number // degrees (0-360)
@@ -36,13 +36,7 @@ export interface DroneInfo {
   satellites: number // GNSS sat count
   homeCoordinate: [number, number]
   waypoints: ([number, number] | [number, number, number])[]
-  trail: [number, number][]
+  trail: [number, number, number][]
+  waypointIndex?: number
   lastSeen: number
-}
-
-export interface DroneManagerOptions {
-  centerLat?: number
-  centerLon?: number
-  showTrails?: boolean
-  showMissionPaths?: boolean
 }

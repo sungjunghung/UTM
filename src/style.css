@@ -1,151 +1,147 @@
 @import "tailwindcss";
-@plugin "daisyui" {
-  themes: all;
-}
+@import "@fontsource-variable/geist";
 @import "material-symbols/outlined.css";
-@import "ol/ol.css";
+@plugin "daisyui" {
+  themes: false;
+}
+@plugin "daisyui/theme" {
+  name: "utm";
+  default: true;
+  color-scheme: dark;
+  --color-base-100: #111513;
+  --color-base-200: #191e1b;
+  --color-base-300: #262c28;
+  --color-base-content: #f3f5f1;
+  --color-primary: #f3f5f1;
+  --color-primary-content: #111513;
+  --color-neutral: #262c28;
+  --color-neutral-content: #f3f5f1;
+  --color-success: #c5ee5b;
+  --color-warning: #ffb340;
+  --color-error: #ff6a5f;
+  --radius-field: 999px;
+  --radius-selector: 999px;
+  --radius-box: 22px;
+  --border: 1px;
+}
+
+/* 顏色只表示狀態：紅＝禁止／正在發生，黃＝有條件／即將發生，綠＝正常 */
+@theme {
+  --font-sans: "Geist Variable", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  --color-ink: #f3f5f1;
+  --color-soft: #b9c0b9;
+  --color-mute: #929b94;
+  --color-hair: rgb(255 255 255 / 0.09);
+  --color-go: #c5ee5b;
+  --color-hold: #ffb340;
+  --color-stop: #ff6a5f;
+}
 
 html,
 body,
 #app {
-  width: 100%;
   height: 100%;
   margin: 0;
-  padding: 0;
   overflow: hidden;
+  background: #0c0f0e;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum";
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Move OpenLayers scale bar to bottom right at z-30 (above any backdrop) */
-#utm-scale-target {
-  position: absolute;
-  bottom: 16px;
-  right: 16px;
-  z-index: 30;
-  pointer-events: none;
+::selection {
+  background: rgb(197 238 91 / 0.35);
 }
 
-#utm-scale-target .ol-scale-bar,
-#utm-scale-target .ol-scale-line {
-  position: relative !important;
-  left: auto !important;
-  right: auto !important;
-  bottom: auto !important;
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
 }
 
-.ol-scale-bar,
-.ol-scale-line {
-  left: auto !important;
-  right: 16px !important;
-  bottom: 16px !important;
-  z-index: 30 !important;
+/* 搜尋框由外框表示焦點 */
+input:not([type]):focus-visible {
+  outline: none;
 }
 
-/* Remove bottom right attribution text */
-.ol-attribution {
-  display: none !important;
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
 }
 
-/* Pure Colorless Gradient Frosted Glass Backdrops (Header & Footer) */
-.header-glass-backdrop {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 96px;
-  pointer-events: none;
-  z-index: 25;
-  background: transparent !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.75) 55%, rgba(0, 0, 0, 0) 100%);
-  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.75) 55%, rgba(0, 0, 0, 0) 100%);
+@layer components {
+  .pane {
+    background: rgb(17 21 19 / 0.78);
+    backdrop-filter: blur(26px) saturate(1.25);
+    border: 1px solid var(--color-hair);
+    border-radius: 22px;
+    box-shadow: 0 18px 50px -18px rgb(0 0 0 / 0.6);
+  }
+  .pill {
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-sm whitespace-nowrap text-soft transition-colors duration-150;
+  }
+  .pill:hover {
+    @apply bg-white/8 text-ink;
+  }
+  .pill[aria-pressed="true"],
+  .pill[aria-current="page"],
+  .pill[aria-selected="true"] {
+    @apply bg-ink font-medium text-base-100;
+  }
+  .btn-line {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/16 px-4 text-sm text-ink transition-colors duration-150;
+  }
+  .btn-line:hover {
+    @apply border-white/35 bg-white/6;
+  }
+  .btn-solid {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-base-100 transition-colors duration-150;
+  }
+  .btn-solid:hover {
+    @apply bg-white;
+  }
+  .btn-line:disabled,
+  .btn-solid:disabled {
+    @apply cursor-default opacity-50;
+  }
+  .row {
+    @apply w-full cursor-pointer rounded-2xl px-3 py-2.5 text-left transition-colors duration-150;
+  }
+  .row:hover {
+    @apply bg-white/6;
+  }
+  .row[aria-current="true"] {
+    @apply bg-white/12;
+  }
+  .head {
+    @apply text-[13px] font-medium text-mute;
+  }
+  .big {
+    @apply leading-none font-extralight tracking-tight;
+  }
 }
 
-.footer-glass-backdrop {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 180px;
-  height: 84px;
-  pointer-events: none;
-  z-index: 15;
-  background: transparent !important;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.75) 55%, rgba(0, 0, 0, 0) 100%),
-              linear-gradient(to left, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 40px);
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.75) 55%, rgba(0, 0, 0, 0) 100%),
-                      linear-gradient(to left, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 1) 40px);
-  mask-composite: intersect;
-  -webkit-mask-composite: destination-in;
+.material-symbols-outlined {
+  font-variation-settings: "FILL" 0, "wght" 300, "opsz" 20;
 }
 
-/* OpenStreetMap Client-side Dark Radar Mode (100% Free, Zero API Key) */
-.ol-dark-tiles {
-  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+.maplibregl-canvas {
+  outline: none;
 }
 
-/* CARTO 灰色底圖：Positron 降亮度，保留道路/標籤明暗關係，上層航空器與無人機資訊仍清楚 */
-.ol-carto-gray-tiles {
-  filter: brightness(78%) contrast(105%);
+.sheet-enter-active,
+.sheet-leave-active {
+  transition: opacity 180ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sheet-enter-from,
+.sheet-leave-to {
+  opacity: 0;
+  transform: translateX(10px);
 }
 
-/* CARTO 深色底圖：Dark Matter 原色接近純黑，提亮成石板藍灰 (呼應介面 slate 色系)，道路/地名與上層資訊更清楚 */
-.ol-carto-dark-tiles {
-  filter: brightness(180%) contrast(85%) sepia(35%) hue-rotate(175deg) saturate(160%);
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
 }
-
-
-
-/* Borderless Crystal Glass Typography (High Clarity & Opacity) */
-.glass-brand-text {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 28px;
-  font-weight: 900;
-  letter-spacing: 0.22em;
-  line-height: 1;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(255, 255, 255, 0.72) 40%,
-    rgba(255, 255, 255, 0.94) 75%,
-    rgba(255, 255, 255, 0.78) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.65);
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65))
-          drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
-  opacity: 1;
-  user-select: none;
-  display: inline-block;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.glass-brand-text:hover {
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.75))
-          drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45))
-          drop-shadow(0 0 6px rgba(255, 255, 255, 0.5));
-  transform: translateY(-1px);
-}
-
-/* Light themes: use high-contrast dark frosted glass text */
-:root:not([data-theme="dark"]):not([data-theme="black"]):not([data-theme="luxury"]):not([data-theme="dracula"]):not([data-theme="night"]):not([data-theme="forest"]):not([data-theme="synthwave"]):not([data-theme="halloween"]):not([data-theme="business"]):not([data-theme="coffee"]):not([data-theme="dim"]) .glass-brand-text {
-  background: linear-gradient(
-    135deg,
-    rgba(15, 23, 42, 0.95) 0%,
-    rgba(30, 41, 59, 0.78) 40%,
-    rgba(15, 23, 42, 0.92) 75%,
-    rgba(30, 41, 59, 0.82) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.45);
-  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.9))
-          drop-shadow(0 2px 8px rgba(0, 0, 0, 0.25));
-}
-

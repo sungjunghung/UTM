@@ -1,96 +1,87 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import MapView from './components/map/MapView.vue'
+import { computed, onMounted, onUnmounted, ref, type Component } from 'vue'
+import TopBar from './ui/TopBar.vue'
+import MapControls from './ui/MapControls.vue'
+import MonitorList from './tasks/MonitorList.vue'
+import TowerList from './tasks/TowerList.vue'
+import LookupList from './tasks/LookupList.vue'
+import IncidentDetail from './tasks/IncidentDetail.vue'
+import DroneDetail from './tasks/DroneDetail.vue'
+import FlightDetail from './tasks/FlightDetail.vue'
+import ZoneDetail from './tasks/ZoneDetail.vue'
+import SpotDetail from './tasks/SpotDetail.vue'
 import MaterialIcon from './components/MaterialIcon.vue'
+import { goTask, mount, ready, searchTick, select, selection, task, toast, type Selection, type Task } from './core/app'
 
-// Theme handling
-const themes = [
-  'light',
-  'dark',
-  'cupcake',
-  'bumblebee',
-  'emerald',
-  'corporate',
-  'synthwave',
-  'retro',
-  'cyberpunk',
-  'valentine',
-  'halloween',
-  'garden',
-  'forest',
-  'aqua',
-  'lofi',
-  'pastel',
-  'fantasy',
-  'wireframe',
-  'black',
-  'luxury',
-  'dracula',
-  'cmyk',
-  'autumn',
-  'business',
-  'acid',
-  'lemonade',
-  'night',
-  'coffee',
-  'winter',
-  'dim',
-  'nord',
-  'sunset',
-]
+const el = ref<HTMLElement>()
+const canvas = ref<HTMLCanvasElement>()
+let off = () => {}
 
-const currentTheme = ref('light')
+const LISTS: Record<Task, Component> = { monitor: MonitorList, tower: TowerList, lookup: LookupList }
+const DETAILS: Record<Selection['kind'], Component> = {
+  incident: IncidentDetail, drone: DroneDetail, flight: FlightDetail, zone: ZoneDetail, spot: SpotDetail,
+}
+const key = computed(() => {
+  const s = selection.value
+  return s ? `${s.kind}:${'id' in s ? s.id : s.coord.join()}` : ''
+})
 
-function setTheme(theme: string) {
-  currentTheme.value = theme
-  document.documentElement.setAttribute('data-theme', theme)
-  localStorage.setItem('utm-theme', theme)
+function onKey(e: KeyboardEvent) {
+  const el = e.target as HTMLInputElement
+  const typing = el.matches('input, textarea, select')
+  if (e.key === '/' && (!typing || !el.value)) {
+    e.preventDefault()
+    if (task.value !== 'lookup') goTask('lookup')
+    searchTick.value++
+  } else if (e.key === 'Escape' && !typing) select(null)
 }
 
 onMounted(() => {
-  const saved = localStorage.getItem('utm-theme')
-  if (saved && themes.includes(saved)) {
-    setTheme(saved)
-  } else {
-    setTheme('dark')
-  }
+  off = mount(el.value!, canvas.value!)
+  window.addEventListener('keydown', onKey)
+})
+onUnmounted(() => {
+  off()
+  window.removeEventListener('keydown', onKey)
 })
 </script>
 
 <template>
-  <div class="relative w-screen h-screen overflow-hidden flex flex-col bg-base-100 text-base-content">
-    <!-- Fullscreen Map Component (Fills 100% of viewport) -->
-    <main class="w-full h-full flex-1">
-      <MapView>
-        <!-- Theme Picker & Action Icons -->
-        <template #header-right>
-          <div class="dropdown dropdown-end">
-            <div
-              tabindex="0"
-              role="button"
-              class="btn btn-sm btn-square rounded-md bg-base-100/95 backdrop-blur-md border border-base-300 shadow-lg hover:border-primary transition-colors"
-              title="切換色彩主題"
-            >
-              <MaterialIcon name="palette" :size="18" />
-            </div>
-            <ul
-              tabindex="0"
-              class="dropdown-content menu p-2 shadow-2xl bg-base-200/95 backdrop-blur-md rounded-md w-48 max-h-80 overflow-y-auto z-50 border border-base-300 text-sm space-y-1"
-            >
-              <li v-for="t in themes" :key="t">
-                <button
-                  class="flex justify-between capitalize py-2 text-sm"
-                  :class="{ active: currentTheme === t }"
-                  @click="setTheme(t)"
-                >
-                  <span>{{ t }}</span>
-                  <MaterialIcon v-if="currentTheme === t" name="check" :size="16" />
-                </button>
-              </li>
-            </ul>
-          </div>
-        </template>
-      </MapView>
-    </main>
-  </div>
+  <main class="relative h-dvh w-screen overflow-hidden">
+    <div ref="el" class="absolute! inset-0" aria-label="空域地圖" />
+    <canvas ref="canvas" class="pointer-events-none absolute inset-0 size-full" />
+    <p v-if="!ready" class="absolute inset-0 grid place-items-center text-sm text-soft">地圖載入中</p>
+
+    <TopBar />
+
+    <!-- 左邊找 -->
+    <section
+      class="pane absolute top-20 bottom-10 left-4 z-20 flex w-85 flex-col overflow-hidden max-[900px]:inset-x-2 max-[900px]:top-auto max-[900px]:bottom-2 max-[900px]:h-[44dvh] max-[900px]:w-auto"
+      :class="{ 'max-[900px]:hidden': selection }"
+    >
+      <component :is="LISTS[task]" />
+    </section>
+
+    <!-- 右邊看 -->
+    <Transition name="sheet">
+      <section
+        v-if="selection"
+        class="pane absolute top-20 right-4 z-20 flex max-h-[calc(100dvh-7.5rem)] w-90 flex-col overflow-hidden max-[900px]:inset-x-2 max-[900px]:top-auto max-[900px]:bottom-2 max-[900px]:h-[44dvh] max-[900px]:w-auto"
+        aria-label="詳細內容"
+      >
+        <button class="pill absolute top-3 right-3 z-10 size-9 px-0!" aria-label="關閉" title="關閉（Esc）" @click="select(null)"><MaterialIcon name="close" /></button>
+        <component :is="DETAILS[selection.kind]" :key="key" :selection="selection" />
+      </section>
+    </Transition>
+
+    <MapControls />
+
+    <p
+      v-if="toast"
+      role="status"
+      class="absolute bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-base-100 shadow-xl"
+    >
+      {{ toast }}
+    </p>
+  </main>
 </template>

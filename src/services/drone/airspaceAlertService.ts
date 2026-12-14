@@ -26,28 +26,28 @@ export const MONITORED_NO_FLY_ZONES: MonitoredNoFlyZone[] = [
     name: '竹縣20 寶山淨水廠',
     center: [121.0354, 24.7543],
     radiusMeters: 300,
-    description: '民航法第99-13條：重要民生水資源設施，全天候全高度禁止飛航',
-    advisoryText: '民航法第99條違規！請飛手立即原路返航 (RTH) 並強制降落',
+    description: '自來水設施，未經同意禁止飛航',
+    advisoryText: '請操作人立即原路退出並返航',
   },
   {
     id: 'CAA-RED-SUBSTATION',
     name: '竹市149 竹園超高壓變電所',
     center: [121.0224, 24.7650],
     radiusMeters: 220,
-    description: '關鍵能源基礎設施，全天候全高度禁止無人機飛航',
-    advisoryText: '誤入超高壓變電所紅區！請立即反向脫離禁航區範圍',
+    description: '變電設施，未經同意禁止飛航',
+    advisoryText: '請操作人立即反向脫離變電所範圍',
   },
 ]
 
 export const MONITORED_RESTRICTED_ZONES: MonitoredRestrictedZone[] = [
   {
     id: 'CAA-YELLOW-ERCHONG',
-    name: '竹縣32 二三重限航區',
+    name: '竹縣32 二三重都市計畫區',
     center: [121.048, 24.771],
     radiusMeters: 1600,
     maxLegalAltitudeMeters: 60,
-    description: '都市計畫人口稠密限航區，法定飛行高度上限 60 公尺',
-    advisoryText: '二三重都市計畫限航區法定上限 60m！請立即下壓油門降至安全層',
+    description: '模擬任務在此區的核准高度為 60 公尺',
+    advisoryText: '請操作人立即降到核准高度 60 公尺以下',
   },
 ]
 
@@ -226,7 +226,7 @@ export function checkAirspaceViolations(drones: DroneEntity[]): CollisionRisk[] 
           metricPrimaryValue: `${prediction.timeToEntrySeconds}s 後`,
           metricSecondaryTitle: '距切入點',
           metricSecondaryValue: `${prediction.entryDistanceMeters}m`,
-          advisoryText: `航向直線預估 ${prediction.timeToEntrySeconds} 秒後切入 ${zone.name}！請立即變更航向避開紅區`,
+          advisoryText: '請操作人立即改變航向，避開禁航區',
           timestamp: now,
         })
         break
@@ -283,7 +283,7 @@ export function checkAirspaceViolations(drones: DroneEntity[]): CollisionRisk[] 
             metricPrimaryValue: `${droneAlt}m`,
             metricSecondaryTitle: '距上限僅',
             metricSecondaryValue: `${remainingMeters}m`,
-            advisoryText: `無人機爬升中接近 ${zone.maxLegalAltitudeMeters}m 法定上限！請注意空域高度限制`,
+            advisoryText: `請操作人停止爬升，核准高度為 ${zone.maxLegalAltitudeMeters} 公尺`,
             timestamp: now,
           })
           break
