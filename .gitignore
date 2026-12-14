@@ -30,3 +30,8 @@ proxy-vercel/.vercel
 
 # 原始地形與地圖圖資（約 1.8 GB，不進版控；圖磚由 scripts/ 的程式產生）
 raw
+
+# 介紹影片與錄製暫存
+影片
+tools/film/*.mp4
+tools/film/*.png

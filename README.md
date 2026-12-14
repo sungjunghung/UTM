@@ -31,6 +31,12 @@ uv run --no-project --with numpy --with pillow --with scipy python scripts/build
 uv run --no-project --with osmium --with numpy --with pillow --with scipy --with shapely python scripts/build_buildings.py
 ```
 
+介紹影片由 `tools/film` 自動操作錄製，成品放在 `影片/`（不進版控）。需要 Chrome 與 ffmpeg，先執行 `npm run dev`，再：
+
+```bash
+cd tools/film && node film.mjs && node cut.mjs
+```
+
 推送到 `main` 會自動部署 GitHub Pages。
 
 ## 資料
